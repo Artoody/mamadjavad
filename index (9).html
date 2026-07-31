@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>تفنگ تخم‌مرغ 🥚</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: Tahoma, Arial, sans-serif;
+    background: linear-gradient(to bottom, #7ec8e3 0%, #cceeff 60%, #a8d98a 60%, #7cb85c 100%);
+    overflow: hidden;
+    height: 100vh;
+    cursor: none;
+  }
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    color: #fff;
+    font-size: 22px;
+    font-weight: bold;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    z-index: 10;
+    pointer-events: none;
+  }
+  #gameArea {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+  .target {
+    position: absolute;
+    font-size: 50px;
+    user-select: none;
+    transition: none;
+    filter: drop-shadow(2px 2px 3px rgba(0,0,0,0.4));
+  }
+  .egg {
+    position: absolute;
+    width: 22px;
+    height: 28px;
+    background: radial-gradient(circle at 35% 30%, #fffdf0, #fff3c4 60%, #ffe98f 100%);
+    border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+    box-shadow: 0 0 4px rgba(0,0,0,0.3);
+    pointer-events: none;
+  }
+  .splat {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    background: radial-gradient(circle, #fff9d6 30%, rgba(255,249,214,0) 70%);
+    border-radius: 50%;
+    pointer-events: none;
+    animation: fade 0.6s forwards;
+  }
+  @keyframes fade {
+    from { opacity: 1; transform: scale(0.3); }
+    to { opacity: 0; transform: scale(1.6); }
+  }
+  #gun {
+    position: fixed;
+    width: 70px;
+    height: 70px;
+    pointer-events: none;
+    z-index: 20;
+    transform: translate(-50%, -50%);
+    font-size: 60px;
+    filter: drop-shadow(2px 2px 3px rgba(0,0,0,0.5));
+  }
+  #crosshair {
+    position: fixed;
+    width: 30px;
+    height: 30px;
+    border: 3px solid red;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 21;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 4px rgba(0,0,0,0.5);
+  }
+  #crosshair::before, #crosshair::after {
+    content: '';
+    position: absolute;
+    background: red;
+  }
+  #crosshair::before {
+    width: 2px; height: 10px; top: -6px; left: 12px;
+  }
+  #crosshair::after {
+    width: 10px; height: 2px; left: -6px; top: 12px;
+  }
+  #msg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff;
+    font-size: 40px;
+    font-weight: bold;
+    text-shadow: 2px 2px 6px rgba(0,0,0,0.6);
+    z-index: 30;
+    text-align: center;
+    background: rgba(0,0,0,0.35);
+    padding: 20px 40px;
+    border-radius: 20px;
+    display: none;
+  }
+  #restartBtn {
+    margin-top: 15px;
+    padding: 10px 25px;
+    font-size: 20px;
+    border: none;
+    border-radius: 10px;
+    background: #ffdd55;
+    cursor: pointer;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div>⏱ زمان: <span id="time">30</span></div>
+  <div>🎯 امتیاز: <span id="score">0</span></div>
+</div>
+
+<div id="gameArea"></div>
+
+<div id="crosshair"></div>
+
+<div id="msg">
+  <div id="msgText"></div>
+  <br>
+  <button id="restartBtn">دوباره بازی کن 🔁</button>
+</div>
+
+<script>
+const gameArea = document.getElementById('gameArea');
+const scoreEl = document.getElementById('score');
+const timeEl = document.getElementById('time');
+const crosshair = document.getElementById('crosshair');
+const msg = document.getElementById('msg');
+const msgText = document.getElementById('msgText');
+const restartBtn = document.getElementById('restartBtn');
+
+let score = 0;
+let timeLeft = 30;
+let gameRunning = true;
+let targets = [];
+let spawnInterval, timerInterval;
+
+const targetEmojis = ['🧑', '👩', '🧔', '👨', '🧑‍🦱', '👱'];
+
+document.addEventListener('mousemove', (e) => {
+  crosshair.style.left = e.clientX + 'px';
+  crosshair.style.top = e.clientY + 'px';
+});
+
+function spawnTarget() {
+  if (!gameRunning) return;
+  const t = document.createElement('div');
+  t.className = 'target';
+  t.textContent = targetEmojis[Math.floor(Math.random() * targetEmojis.length)];
+  const startY = Math.random() * (window.innerHeight * 0.6) + 50;
+  const fromLeft = Math.random() > 0.5;
+  let x = fromLeft ? -60 : window.innerWidth + 60;
+  t.style.top = startY + 'px';
+  t.style.left = x + 'px';
+  gameArea.appendChild(t);
+
+  const speed = (Math.random() * 2 + 2) * (fromLeft ? 1 : -1);
+  const targetObj = { el: t, x: x, speed: speed, alive: true };
+  targets.push(targetObj);
+
+  t.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!targetObj.alive) return;
+    targetObj.alive = false;
+    hitTarget(targetObj);
+  });
+}
+
+function hitTarget(targetObj) {
+  score += 10;
+  scoreEl.textContent = score;
+  const rect = targetObj.el.getBoundingClientRect();
+  makeSplat(rect.left + rect.width/2 - 30, rect.top + rect.height/2 - 30);
+  targetObj.el.remove();
+  targets = targets.filter(t => t !== targetObj);
+}
+
+function makeSplat(x, y) {
+  const s = document.createElement('div');
+  s.className = 'splat';
+  s.style.left = x + 'px';
+  s.style.top = y + 'px';
+  gameArea.appendChild(s);
+  setTimeout(() => s.remove(), 600);
+}
+
+function moveTargets() {
+  targets.forEach(t => {
+    if (!t.alive) return;
+    t.x += t.speed;
+    t.el.style.left = t.x + 'px';
+    if (t.x < -100 || t.x > window.innerWidth + 100) {
+      t.el.remove();
+      t.alive = false;
+    }
+  });
+  targets = targets.filter(t => t.alive);
+  if (gameRunning) requestAnimationFrame(moveTargets);
+}
+
+function shootEgg(targetX, targetY) {
+  const egg = document.createElement('div');
+  egg.className = 'egg';
+  const startX = window.innerWidth / 2;
+  const startY = window.innerHeight + 20;
+  egg.style.left = startX + 'px';
+  egg.style.top = startY + 'px';
+  gameArea.appendChild(egg);
+
+  let progress = 0;
+  const duration = 250;
+  const startTime = performance.now();
+
+  function animateEgg(now) {
+    progress = (now - startTime) / duration;
+    if (progress >= 1) {
+      egg.remove();
+      // check hit at final position
+      checkHit(targetX, targetY);
+      return;
+    }
+    const curX = startX + (targetX - startX) * progress;
+    const curY = startY + (targetY - startY) * progress - Math.sin(progress * Math.PI) * 100;
+    egg.style.left = curX + 'px';
+    egg.style.top = curY + 'px';
+    requestAnimationFrame(animateEgg);
+  }
+  requestAnimationFrame(animateEgg);
+}
+
+function checkHit(x, y) {
+  for (let t of targets) {
+    if (!t.alive) continue;
+    const rect = t.el.getBoundingClientRect();
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+      t.alive = false;
+      hitTarget(t);
+      return;
+    }
+  }
+  makeSplat(x - 30, y - 30);
+}
+
+document.addEventListener('click', (e) => {
+  if (!gameRunning) return;
+  shootEgg(e.clientX, e.clientY);
+});
+
+function startGame() {
+  score = 0;
+  timeLeft = 30;
+  scoreEl.textContent = score;
+  timeEl.textContent = timeLeft;
+  gameRunning = true;
+  msg.style.display = 'none';
+  targets.forEach(t => t.el.remove());
+  targets = [];
+
+  clearInterval(spawnInterval);
+  clearInterval(timerInterval);
+
+  spawnInterval = setInterval(spawnTarget, 900);
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    timeEl.textContent = timeLeft;
+    if (timeLeft <= 0) endGame();
+  }, 1000);
+
+  requestAnimationFrame(moveTargets);
+}
+
+function endGame() {
+  gameRunning = false;
+  clearInterval(spawnInterval);
+  clearInterval(timerInterval);
+  msgText.textContent = `⏰ زمان تموم شد! امتیاز نهایی: ${score}`;
+  msg.style.display = 'block';
+}
+
+restartBtn.addEventListener('click', startGame);
+
+startGame();
+</script>
+</body>
+</html>
